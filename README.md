@@ -1,6 +1,6 @@
 # LARPchess 🍋♞
 
-A playful, meme-filled chess web app. Every move gets a meme; every checkmate gets a fullscreen edit.
+Main app for chess larpers
 
 ## Run it
 
