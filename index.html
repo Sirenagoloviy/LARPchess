@@ -129,11 +129,20 @@
     </button>
     <nav class="side-nav" aria-label="Main">
       <button class="nav-item" id="navHome"><svg class="ic"><use href="#i-home"/></svg>Home</button>
+      <button class="nav-item" id="navOnline"><svg class="ic"><use href="#i-globe"/></svg>Online</button>
       <button class="nav-item" id="navPlay"><svg class="ic"><use href="#i-bot"/></svg>Play Bots</button>
       <button class="nav-item" id="navFriend"><svg class="ic"><use href="#i-users"/></svg>Play a Friend</button>
+      <button class="nav-item" id="navFriends"><svg class="ic"><use href="#i-users"/></svg>Friends</button>
       <button class="nav-item" id="navHow"><svg class="ic"><use href="#i-book"/></svg>How to Play</button>
       <button class="nav-item" id="navSettings"><svg class="ic"><use href="#i-sliders"/></svg>Settings</button>
     </nav>
+    <button class="side-profile" id="btnProfile" aria-label="Open profile">
+      <span class="av" id="sideAvatar">♞</span>
+      <span class="sp-info">
+        <span class="sp-name" id="sideName">Player</span>
+        <span class="sp-elo" id="sideElo">300 ELO</span>
+      </span>
+    </button>
   </aside>
   <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
 
@@ -172,9 +181,9 @@
               <span class="mode-txt"><b>Play a Friend</b><small>One board, one sofa, two legends</small></span>
               <svg class="ic chev"><use href="#i-back"/></svg>
             </button>
-            <button class="mode-card mode-soon" data-mode="online" aria-disabled="true">
+            <button class="mode-card" data-mode="online">
               <span class="mode-ico"><svg class="ic ic-lg"><use href="#i-globe"/></svg></span>
-              <span class="mode-txt"><b>Online</b><small>Coming soon — the internet is still rendering</small></span>
+              <span class="mode-txt"><b>Online</b><small>Real opponents, real ELO</small></span>
               <svg class="ic chev"><use href="#i-back"/></svg>
             </button>
           </div>
@@ -292,6 +301,59 @@
           </div>
         </div>
       </section>
+
+      <!-- ======================= ONLINE ======================= -->
+      <section class="screen" id="screen-online" aria-label="Online">
+        <div class="page">
+          <div class="page-head">
+            <span class="page-ico"><svg class="ic ic-lg"><use href="#i-globe"/></svg></span>
+            <div>
+              <h1 class="page-title">Online</h1>
+              <p class="page-sub">Real opponents, real ELO on the line.</p>
+            </div>
+          </div>
+
+          <div class="panel-block">
+            <div class="online-elo-row">
+              <span class="av" id="onlineAvatar">♞</span>
+              <div>
+                <div class="pc-name" id="onlineName">Player</div>
+                <div class="pc-tag" id="onlineElo">300 ELO</div>
+              </div>
+            </div>
+            <h2 class="panel-title">Time control</h2>
+            <div id="timePickOnline"></div>
+            <div class="online-actions">
+              <button class="btn btn-primary" id="btnFind">Find opponent</button>
+              <button class="btn btn-ghost" id="btnCancelSearch" hidden>Cancel search</button>
+            </div>
+            <p class="online-status" id="onlineStatus">Ready when you are.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================= FRIENDS ======================= -->
+      <section class="screen" id="screen-friends" aria-label="Friends">
+        <div class="page">
+          <div class="page-head">
+            <span class="page-ico"><svg class="ic ic-lg"><use href="#i-users"/></svg></span>
+            <div>
+              <h1 class="page-title">Friends</h1>
+              <p class="page-sub">Add rivals, challenge them later.</p>
+            </div>
+          </div>
+
+          <div class="panel-block">
+            <div class="friend-add-row">
+              <input id="friendName" class="input" placeholder="Friend name…" maxlength="16">
+              <button class="btn btn-primary btn-sm" id="btnAddFriend">Add</button>
+            </div>
+            <p class="setup-note">Profiles are saved on this device for now — real friend matchmaking is coming soon.</p>
+            <ul class="friend-list" id="friendList"></ul>
+            <p class="friend-empty" id="friendEmpty">No friends yet. Solo era.</p>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 </div>
@@ -404,9 +466,43 @@
 <!-- meme overlay: screen-wide, random position per move -->
 <img id="memeOverlay" class="meme-overlay" alt="" aria-hidden="true" draggable="false" />
 
+<!-- ======================= PROFILE ======================= -->
+<div class="modal" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle" hidden>
+  <div class="modal-card">
+    <h2 class="modal-title" id="profileTitle">Profile</h2>
+
+    <div class="profile-stats">
+      <div class="ps-elo">
+        <span class="ps-num" id="pElo">300</span>
+        <span class="ps-lab">ELO</span>
+      </div>
+      <div class="ps-records">
+        <div><b id="pWins">0</b><span>WINS</span></div>
+        <div><b id="pLosses">0</b><span>LOSSES</span></div>
+        <div><b id="pDraws">0</b><span>DRAWS</span></div>
+      </div>
+    </div>
+
+    <div class="setup-row">
+      <span class="setup-label">Avatar</span>
+      <div class="avatar-grid" id="avatarGrid"></div>
+    </div>
+
+    <div class="setup-row">
+      <span class="setup-label">Username</span>
+      <input id="nameInput" class="input" maxlength="16" autocomplete="off">
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="btnProfileSave"><svg class="ic"><use href="#i-check"/></svg> Save</button>
+    </div>
+  </div>
+</div>
+
 <!-- toasts -->
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
+<script src="assets/mqtt.min.js"></script>
 <script src="chess.js"></script>
 <script src="app.js"></script>
 </body>

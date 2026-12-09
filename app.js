@@ -147,7 +147,9 @@
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     $(id).classList.add('active');
     $('navHome').classList.toggle('active', id === 'screen-home');
+    $('navOnline').classList.toggle('active', id === 'screen-online');
     $('navPlay').classList.toggle('active', id === 'screen-bots' || id === 'screen-game');
+    $('navFriends').classList.toggle('active', id === 'screen-friends');
     closeSidebar();
     window.scrollTo(0, 0);
     if (id === 'screen-home') fitLarp();
@@ -161,9 +163,11 @@
   $('btnMenu').addEventListener('click', openSidebar);
   sidebarBackdrop.addEventListener('click', closeSidebar);
 
-  $('navHome').addEventListener('click', () => { stopClock(); cancelAI(); showScreen('screen-home'); });
+  $('navHome').addEventListener('click', () => { stopClock(); cancelAI(); onlineLeave(); showScreen('screen-home'); });
+  $('navOnline').addEventListener('click', () => showScreen('screen-online'));
   $('navPlay').addEventListener('click', () => showScreen('screen-bots'));
   $('navFriend').addEventListener('click', () => openModal('setupModal'));
+  $('navFriends').addEventListener('click', () => showScreen('screen-friends'));
   $('navHow').addEventListener('click', () => openModal('howModal'));
   $('navSettings').addEventListener('click', () => openModal('settingsModal'));
   $('btnSettingsM').addEventListener('click', () => openModal('settingsModal'));
@@ -176,7 +180,7 @@
       const m = card.dataset.mode;
       if (m === 'bots') showScreen('screen-bots');
       else if (m === 'friend') openModal('setupModal');
-      else toast('Online play is still in the lab.', 'pink');
+      else if (m === 'online') showScreen('screen-online');
     });
   });
 
@@ -323,26 +327,31 @@
   });
 
   /* ------------------------------ game lifecycle ------------------------------ */
-  function startGame(kind) {
+  function startGame(kind, opts) {
+    opts = opts || {};
     mode = kind;
     game = new Game();
     gameOver = false;
     lastMove = null;
     selected = -1;
     pendingPromo = null;
-    timeCtrl = kind === 'computer'
-      ? (botChoice.time === 'unlimited' ? null : +botChoice.time)
-      : (friendChoice.time === 'unlimited' ? null : +friendChoice.time);
-    clocks = { w: timeCtrl ? timeCtrl * 1000 : 0, b: timeCtrl ? timeCtrl * 1000 : 0 };
-    stopClock(); cancelAI();
-
-    if (kind === 'computer') {
+    botThinking = false;
+    if (kind === 'online') {
+      playerColor = opts.myColor;
+      orientation = playerColor;
+      timeCtrl = opts.tc;
+    } else if (kind === 'computer') {
       playerColor = botChoice.side === 'r' ? (Math.random() < .5 ? 'w' : 'b') : botChoice.side;
       orientation = playerColor;
+      timeCtrl = botChoice.time === 'unlimited' ? null : +botChoice.time;
     } else {
       playerColor = friendChoice.side;
       orientation = playerColor;
+      timeCtrl = friendChoice.time === 'unlimited' ? null : +friendChoice.time;
     }
+    clocks = { w: timeCtrl ? timeCtrl * 1000 : 0, b: timeCtrl ? timeCtrl * 1000 : 0 };
+    stopClock(); cancelAI();
+
     const botName = kind === 'computer' ? BOTS[botChoice.bot].name : null;
 
     legalCache = game.legalMoves();
@@ -350,9 +359,15 @@
     $('finishBar').hidden = true;
     renderAll();
     startClock();
-    toast(kind === 'computer'
-      ? `${botName} (${BOTS[botChoice.bot].elo} ELO) waits for no one — except one second, always.`
-      : 'White moves first. No pressure.', 'good');
+    updateUndoButtons();
+    if (kind === 'computer') {
+      toast(`${botName} (${BOTS[botChoice.bot].elo} ELO) waits for no one — except one second, always.`, 'good');
+    } else if (kind === 'online') {
+      toast(`Match found: ${ONLINE.partner.name} (${ONLINE.partner.elo} ELO). Good luck.`, 'good');
+      botThinking = game.turn !== playerColor;
+    } else {
+      toast('White moves first. No pressure.', 'good');
+    }
 
     // one of the roast sounds plays at every game start
     setTimeout(() => {
@@ -361,6 +376,7 @@
     }, 600);
 
     if (kind === 'computer' && game.turn !== playerColor) scheduleAI();
+    if (kind === 'online') startHeartbeat();
   }
 
   function endGame(result) {
@@ -369,6 +385,13 @@
     selected = -1;
     renderAll();
     const txt = resultText(result);
+    // online matches move your ELO and your record
+    if (mode === 'online') {
+      const winner = result.outcome === '1-0' ? 'w' : result.outcome === '0-1' ? 'b' : null;
+      let score = 0.5;
+      if (winner !== null) score = winner === playerColor ? 1 : 0;
+      if (result.reason !== 'connection lost') applyOnlineElo(score, ONLINE.partner.elo);
+    }
     if (result.reason === 'checkmate') {
       const winner = result.outcome === '1-0' ? 'w' : result.outcome === '0-1' ? 'b' : null;
       playCheckmateEdit(txt, winner !== null && winner === yourColor());
@@ -386,6 +409,8 @@
       'checkmate': 'by checkmate',
       'resignation': 'by resignation',
       'timeout': 'on time',
+      'abandonment': '— opponent left',
+      'connection lost': '— connection lost',
       'stalemate': '— stalemate',
       'fifty-move rule': '— 50-move rule',
       'threefold repetition': '— threefold repetition',
@@ -400,14 +425,20 @@
   }
 
   $('btnFinishNew').addEventListener('click', () => {
-    if (mode === 'computer') showScreen('screen-bots'); else openModal('setupModal');
+    if (mode === 'online') { onlineLeave(); showScreen('screen-online'); }
+    else if (mode === 'computer') showScreen('screen-bots');
+    else openModal('setupModal');
   });
   $('btnFinishReview').addEventListener('click', () => { $('finishBar').hidden = true; });
   $('btnNewGame').addEventListener('click', () => {
-    if (mode === 'computer') showScreen('screen-bots'); else openModal('setupModal');
+    if (mode === 'online') { onlineLeave(); showScreen('screen-online'); }
+    else if (mode === 'computer') showScreen('screen-bots');
+    else openModal('setupModal');
   });
   $('btnNewGameM').addEventListener('click', () => {
-    if (mode === 'computer') showScreen('screen-bots'); else openModal('setupModal');
+    if (mode === 'online') { onlineLeave(); showScreen('screen-online'); }
+    else if (mode === 'computer') showScreen('screen-bots');
+    else openModal('setupModal');
   });
 
   /* ------------------------------ clocks ------------------------------ */
@@ -420,6 +451,7 @@
       if (clocks[c] <= 0) {
         clocks[c] = 0;
         renderClocks();
+        if (mode === 'online') onlinePublish({ type: 'flag' });   // tell the opponent
         const res = game.flag(c);
         toast(c === 'w' ? 'White ran out of time!' : 'Black ran out of time!', 'pink');
         endGame(res);
@@ -452,16 +484,18 @@
 
   /* ------------------------------ player strips ------------------------------ */
   function playerName(color) {
+    if (mode === 'online') return color === playerColor ? profile.name : (ONLINE.partner ? ONLINE.partner.name : 'Opponent');
     if (mode === 'computer') return color === playerColor ? 'You' : BOTS[botChoice.bot].name;
     return color === orientation ? 'You' : 'Sofa Rival';
   }
   function playerTag(color) {
+    if (mode === 'online') return color === playerColor ? 'you' : 'online · ' + (ONLINE.partner ? ONLINE.partner.elo : '?') + ' ELO';
     if (mode === 'computer') {
       return color === playerColor ? 'human' : 'bot · ' + BOTS[botChoice.bot].elo + ' ELO';
     }
     return color === orientation ? 'you' : 'friend';
   }
-  function isBot(color) { return mode === 'computer' && color !== playerColor; }
+  function isBot(color) { return mode !== 'local' && color !== (mode === 'online' ? playerColor : playerColor); }
 
   function capturedBy(color) {
     const enemy = color === 'w' ? 'b' : 'w';
@@ -643,6 +677,15 @@
     if (mv) commitMove(mv);
   });
 
+  function commitRemoteMove(mv) {
+    botThinking = false;
+    if (pendingPromo || gameOver) return;
+    const same = legalCache.filter(m => m.from === mv.from && m.to === mv.to);
+    if (!same.length) return;
+    const opt = same.find(m => (m.promo || null) === (mv.promo || null)) || same[0];
+    commitMove(opt);
+  }
+
   function commitMove(mv) {
     const mover = game.turn;
     const fenBefore = game.fen();
@@ -653,6 +696,11 @@
 
     // the sound of a move in a game
     const moveAudio = playFile(CONFIG.moveSound);
+
+    // online: tell the opponent (local moves only)
+    if (mode === 'online' && !gameOver) {
+      onlinePublish({ type: 'move', mv: { from: mv.from, to: mv.to, promo: mv.promo || null } });
+    }
 
     const st = game.status();
     legalCache = st.over ? [] : game.legalMoves();
@@ -671,7 +719,7 @@
     updateUndoButtons();
 
     // brilliant / blunder / strong moments for human moves only
-    const moverHuman = mode === 'local' || mover === playerColor;
+    const moverHuman = mode !== 'online' || mover === playerColor;
     if (moverHuman) {
       setTimeout(() => {
         const kind = classifyPlayerMove(fenBefore, mv);
@@ -681,6 +729,12 @@
         else if (kind === 'blunder') showBlunder();
         else if (kind === 'strong') showStrong();
       }, 40);
+    }
+
+    // online: wait for the opponent's reply; bots think on their own
+    if (mode === 'online' && game.turn !== playerColor && !gameOver) {
+      botThinking = true;
+      updateUndoButtons();
     }
 
     if (mode === 'computer' && game.turn !== playerColor) scheduleAI();
@@ -780,13 +834,13 @@
 
   /* ------------------------------ controls ------------------------------ */
   function updateUndoButtons() {
-    const dis = gameOver || botThinking || mode === 'computer' || game.hist.length === 0;
+    const dis = gameOver || botThinking || mode !== 'local' || game.hist.length === 0;
     $('btnUndo').disabled = dis;
     $('btnUndoM').disabled = dis;
   }
 
   function doUndo() {
-    if (gameOver || botThinking || mode === 'computer' || game.hist.length === 0) return;
+    if (gameOver || botThinking || mode !== 'local' || game.hist.length === 0) return;
     cancelAI();
     closeModal('promoModal');
     pendingPromo = null;
@@ -818,7 +872,8 @@
       btn.classList.remove('armed');
       if (label) label.textContent = 'Resign';
       btn.setAttribute('aria-label', 'Resign');
-      const color = mode === 'computer' ? playerColor : game.turn;
+      const color = mode === 'local' ? game.turn : playerColor;
+      if (mode === 'online') onlinePublish({ type: 'resign' });
       const res = game.resign(color);
       toast((color === 'w' ? 'White' : 'Black') + ' rage-quits', 'pink');
       endGame(res);
@@ -962,6 +1017,319 @@
     const sound = Math.random() < CONFIG.fkuhChance ? CONFIG.fkuhSound : CONFIG.blunderSound;
     playFile(sound, done);
     setTimeout(done, 5000);
+  }
+
+  /* ------------------------------ profile, friends, online ------------------------------ */
+  const AVATARS = [
+    { g: '♚', c1: '#81B64C', c2: '#5a8a34' },
+    { g: '♛', c1: '#C65B52', c2: '#a34a42' },
+    { g: '♞', c1: '#4FA9D8', c2: '#3a86ab' },
+    { g: '♜', c1: '#E0B34C', c2: '#b98d33' },
+    { g: '♝', c1: '#9B6BD4', c2: '#7a4fa8' },
+    { g: '♟', c1: '#E07A4C', c2: '#b85f39' },
+    { g: '♚', c1: '#4CBF9C', c2: '#379a7b' },
+    { g: '♛', c1: '#D4558B', c2: '#a83f6b' }
+  ];
+
+  let profile = loadProfile();
+  function loadProfile() {
+    try {
+      const raw = localStorage.getItem('larpchess-profile');
+      if (raw) return JSON.parse(raw);
+    } catch { /* fresh */ }
+    // first launch → a device-local account is created automatically
+    const p = {
+      pid: Math.random().toString(36).slice(2, 10),
+      name: 'Player-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
+      avatar: Math.floor(Math.random() * 8),
+      elo: 300, wins: 0, losses: 0, draws: 0
+    };
+    try { localStorage.setItem('larpchess-profile', JSON.stringify(p)); } catch { /* fine */ }
+    return p;
+  }
+  function saveProfile() {
+    try { localStorage.setItem('larpchess-profile', JSON.stringify(profile)); } catch { /* fine */ }
+  }
+  function avatarHTML(idx, extra) {
+    const a = AVATARS[idx % AVATARS.length];
+    return `<span class="av ${extra || ''}" style="--a1:${a.c1};--a2:${a.c2}">${a.g}</span>`;
+  }
+  function renderProfileUI() {
+    $('sideAvatar').outerHTML = avatarHTML(profile.avatar, '').replace('class="av ', 'id="sideAvatar" class="av ');
+    $('sideName').textContent = profile.name;
+    $('sideElo').textContent = profile.elo + ' ELO';
+    $('onlineName').textContent = profile.name;
+    $('onlineElo').textContent = profile.elo + ' ELO';
+    $('onlineAvatar').outerHTML = avatarHTML(profile.avatar, '').replace('class="av ', 'id="onlineAvatar" class="av ');
+    $('pElo').textContent = profile.elo;
+    $('pWins').textContent = profile.wins;
+    $('pLosses').textContent = profile.losses;
+    $('pDraws').textContent = profile.draws;
+    $('nameInput').value = profile.name;
+    const grid = $('avatarGrid');
+    grid.innerHTML = AVATARS.map((a, i) =>
+      avatarHTML(i, i === profile.avatar ? 'sel' : '')).join('');
+    grid.querySelectorAll('.av').forEach((n, i) => {
+      n.addEventListener('click', () => {
+        profile.avatar = i;
+        grid.querySelectorAll('.av').forEach(x => x.classList.remove('sel'));
+        n.classList.add('sel');
+        renderProfileUI();
+      });
+    });
+  }
+  $('btnProfile').addEventListener('click', () => { renderProfileUI(); openModal('profileModal'); });
+  $('btnProfileSave').addEventListener('click', () => {
+    const v = $('nameInput').value.trim();
+    if (v) profile.name = v.slice(0, 16);
+    saveProfile();
+    renderProfileUI();
+    closeModal('profileModal');
+    toast('Profile saved.', 'good');
+  });
+  $('nameInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') $('btnProfileSave').click();
+  });
+
+  /* friends (device-local list — real matchmaking later) */
+  let friends = [];
+  try { friends = JSON.parse(localStorage.getItem('larpchess-friends') || '[]'); } catch { friends = []; }
+  function saveFriends() {
+    try { localStorage.setItem('larpchess-friends', JSON.stringify(friends)); } catch { /* fine */ }
+  }
+  function renderFriends() {
+    const list = $('friendList');
+    list.innerHTML = '';
+    $('friendEmpty').hidden = friends.length > 0;
+    friends.forEach((f, i) => {
+      const li = document.createElement('li');
+      li.innerHTML = `${avatarHTML(f.avatar)}<span class="f-name">${f.name}</span>` +
+        `<button class="f-x" data-i="${i}" aria-label="Remove ${f.name}">✕</button>`;
+      list.appendChild(li);
+    });
+    list.querySelectorAll('.f-x').forEach(btn => btn.addEventListener('click', () => {
+      friends.splice(+btn.dataset.i, 1);
+      saveFriends();
+      renderFriends();
+    }));
+  }
+  $('btnAddFriend').addEventListener('click', () => {
+    const v = $('friendName').value.trim().slice(0, 16);
+    if (!v) return;
+    if (friends.some(f => f.name.toLowerCase() === v.toLowerCase())) {
+      toast('Already on your list.', 'pink');
+      return;
+    }
+    friends.push({ name: v, avatar: Math.floor(Math.random() * 8) });
+    $('friendName').value = '';
+    saveFriends();
+    renderFriends();
+    toast(`${v} added.`, 'good');
+  });
+  $('friendName').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') $('btnAddFriend').click();
+  });
+
+  /* online play over a public MQTT broker — real opponents, no server of ours */
+  const ONLINE = {
+    client: null, status: 'idle', tc: 600,
+    partner: null, myColor: null, gameTopic: null, startMsg: null,
+    lastRemote: 0, hbTimer: null, watchdog: null, startTimer: null, waitingReady: false
+  };
+  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'ws://broker.hivemq.com:8000/mqtt'];
+
+  function onlineSetStatus(txt, dots) {
+    const el = document.getElementById('onlineStatus');
+    if (el) { el.textContent = txt; el.classList.toggle('dots', !!dots); }
+  }
+
+  function onlineConnect(tries, cb) {
+    if (tries >= BROKERS.length) { cb(false); return; }
+    onlineSetStatus('Connecting to the arena…', true);
+    let settled = false;
+    const client = mqtt.connect(BROKERS[tries], {
+      clientId: 'larpchess-' + profile.pid + '-' + Math.random().toString(36).slice(2, 6),
+      clean: true, connectTimeout: 8000, reconnectPeriod: 0, keepalive: 30
+    });
+    client.on('connect', () => {
+      if (settled) return;
+      settled = true;
+      ONLINE.client = client;
+      cb(true);
+    });
+    client.on('error', () => {
+      if (settled) return;
+      settled = true;
+      try { client.end(true); } catch (e) { /* fine */ }
+      onlineConnect(tries + 1, cb);
+    });
+  }
+
+  function onlineLeave() {
+    if (ONLINE.hbTimer) { clearInterval(ONLINE.hbTimer); ONLINE.hbTimer = null; }
+    if (ONLINE.watchdog) { clearInterval(ONLINE.watchdog); ONLINE.watchdog = null; }
+    if (ONLINE.startTimer) { clearTimeout(ONLINE.startTimer); ONLINE.startTimer = null; }
+    if (ONLINE.client) { try { ONLINE.client.end(true); } catch (e) { /* fine */ } ONLINE.client = null; }
+    ONLINE.status = 'idle';
+    ONLINE.partner = null;
+    ONLINE.gameTopic = null;
+    ONLINE.startMsg = null;
+    ONLINE.waitingReady = false;
+  }
+
+  function onlinePublish(obj) {
+    if (ONLINE.client && ONLINE.gameTopic) ONLINE.client.publish(ONLINE.gameTopic, JSON.stringify(obj));
+  }
+
+  function startHeartbeat() {
+    ONLINE.lastRemote = Date.now();
+    if (ONLINE.hbTimer) clearInterval(ONLINE.hbTimer);
+    ONLINE.hbTimer = setInterval(() => onlinePublish({ type: 'ping' }), 4000);
+    if (ONLINE.watchdog) clearInterval(ONLINE.watchdog);
+    ONLINE.watchdog = setInterval(() => {
+      if (gameOver || mode !== 'online') return;
+      if (Date.now() - ONLINE.lastRemote > 15000) {
+        onlinePublish({ type: 'left' });
+        endGame({ outcome: playerColor === 'w' ? '1-0' : '0-1', reason: 'abandonment' });
+      }
+    }, 2000);
+  }
+
+  function applyOnlineElo(score, oppElo) {
+    const expected = 1 / (1 + Math.pow(10, (oppElo - profile.elo) / 400));
+    const delta = Math.round(32 * (score - expected));
+    profile.elo = Math.max(0, profile.elo + delta);
+    if (score === 1) profile.wins++;
+    else if (score === 0) profile.losses++;
+    else profile.draws++;
+    saveProfile();
+    renderProfileUI();
+    toast(`ELO ${delta >= 0 ? '+' : ''}${delta} → ${profile.elo}`, delta >= 0 ? 'good' : 'pink');
+  }
+
+  function onlineFind() {
+    if (ONLINE.status === 'seeking' || ONLINE.status === 'starting' || ONLINE.status === 'in-game') return;
+    onlineConnect(0, (ok) => {
+      if (!ok) {
+        onlineSetStatus('Could not reach the arena. Check your internet and try again.', false);
+        return;
+      }
+      ONLINE.status = 'seeking';
+      $('btnFind').disabled = true;
+      $('btnCancelSearch').hidden = false;
+      onlineSetStatus('Searching for an opponent', true);
+      const seekTopic = 'larpchess2/seek';
+      const seen = new Map();
+      const myMsg = { pid: profile.pid, name: profile.name, elo: profile.elo, tc: ONLINE.tc, ts: Date.now() };
+      ONLINE.client.subscribe(seekTopic, () => ONLINE.client.publish(seekTopic, JSON.stringify(myMsg)));
+      ONLINE.client.subscribe('larpchess2/start');
+      ONLINE.client.on('message', function onSeek(topic, payload) {
+        let msg = null;
+        try { msg = JSON.parse(payload.toString()); } catch (e) { return; }
+        if (!msg || !msg.pid || msg.pid === profile.pid) return;
+        if (topic === seekTopic) {
+          seen.set(msg.pid, msg);
+          for (const [k, v] of seen) if (Date.now() - v.ts > 30000) seen.delete(k);
+          if (ONLINE.status !== 'seeking') return;
+          let best = null;
+          for (const v of seen.values()) if (!best || v.pid < best.pid) best = v;
+          if (best && profile.pid < best.pid) {
+            const gameId = [profile.pid, best.pid].sort().join('-');
+            const colors = {};
+            colors[profile.pid] = Math.random() < .5 ? 'w' : 'b';
+            colors[best.pid] = colors[profile.pid] === 'w' ? 'b' : 'w';
+            ONLINE.status = 'starting';
+            onlineSetStatus(`Opponent found: ${best.name} (${best.elo} ELO)`, false);
+            const startMsg = {
+              type: 'start', gameId, tc: ONLINE.tc,
+              players: [
+                { pid: profile.pid, name: profile.name, elo: profile.elo, color: colors[profile.pid] },
+                { pid: best.pid, name: best.name, elo: best.elo, color: colors[best.pid] }
+              ]
+            };
+            ONLINE.client.publish('larpchess2/start', JSON.stringify(startMsg));
+            ONLINE.startTimer = setTimeout(() => {
+              try { ONLINE.client.publish('larpchess2/start', JSON.stringify(startMsg)); } catch (e) { /* fine */ }
+            }, 500);
+            onlineJoinGame(startMsg);
+          }
+        } else if (topic === 'larpchess2/start') {
+          if (ONLINE.status !== 'seeking') return;
+          const me = msg.players && msg.players.find(p => p.pid === profile.pid);
+          if (!me) return;
+          const other = msg.players.find(p => p.pid !== profile.pid);
+          if (!other || profile.pid < other.pid) return;   // the creator runs this start
+          ONLINE.status = 'starting';
+          onlineSetStatus(`Opponent found: ${other.name} (${other.elo} ELO)`, false);
+          onlineJoinGame(msg);
+        }
+      });
+    });
+  }
+
+  function onlineJoinGame(startMsg) {
+    ONLINE.gameTopic = 'larpchess2/g/' + startMsg.gameId;
+    const me = startMsg.players.find(p => p.pid === profile.pid);
+    const other = startMsg.players.find(p => p.pid !== profile.pid);
+    ONLINE.partner = other;
+    ONLINE.myColor = me.color;
+    ONLINE.tc = startMsg.tc;
+    ONLINE.startMsg = startMsg;
+    ONLINE.waitingReady = true;
+    ONLINE.client.subscribe(ONLINE.gameTopic, () => {
+      ONLINE.client.publish(ONLINE.gameTopic, JSON.stringify({ type: 'ready', pid: profile.pid }));
+    });
+    try {
+      ONLINE.client.unsubscribe('larpchess2/seek');
+      ONLINE.client.unsubscribe('larpchess2/start');
+      ONLINE.client.removeListener('message', onSeek);
+    } catch (e) { /* fine */ }
+    ONLINE.client.on('message', onGameMessage);
+  }
+
+  function onGameMessage(topic, payload) {
+    let msg = null;
+    try { msg = JSON.parse(payload.toString()); } catch (e) { return; }
+    if (!msg || msg.type === undefined) return;
+    if (msg.type === 'ping') { ONLINE.lastRemote = Date.now(); return; }
+    if (msg.type === 'begin') { ONLINE.lastRemote = Date.now(); return; }
+    if (msg.type === 'ready') {
+      if (ONLINE.waitingReady) {
+        ONLINE.waitingReady = false;
+        ONLINE.lastRemote = Date.now();
+        startGame('online', { myColor: ONLINE.myColor, tc: ONLINE.tc });
+        onlinePublish({ type: 'begin' });
+      }
+      return;
+    }
+    if (msg.type === 'move') {
+      ONLINE.lastRemote = Date.now();
+      const opt = legalCache.find(m => m.from === msg.mv.from && m.to === msg.mv.to && (m.promo || null) === (msg.mv.promo || null));
+      if (opt) commitRemoteMove(opt);
+      return;
+    }
+    if (msg.type === 'resign') {
+      ONLINE.lastRemote = Date.now();
+      endGame({ outcome: playerColor === 'w' ? '1-0' : '0-1', reason: 'resignation' });
+      return;
+    }
+    if (msg.type === 'flag') {
+      ONLINE.lastRemote = Date.now();
+      endGame({ outcome: playerColor === 'w' ? '1-0' : '0-1', reason: 'timeout' });
+      return;
+    }
+    if (msg.type === 'left') {
+      ONLINE.lastRemote = Date.now();
+      endGame({ outcome: playerColor === 'w' ? '1-0' : '0-1', reason: 'abandonment' });
+      return;
+    }
+  }
+
+  function onlineCancel() {
+    onlineLeave();
+    $('btnFind').disabled = false;
+    $('btnCancelSearch').hidden = true;
+    onlineSetStatus('Ready when you are.', false);
   }
 
   function showStrong() {
@@ -1152,6 +1520,12 @@
   /* ------------------------------ boot ------------------------------ */
   applySettingsToUI();
   updateBotSummary();
+  renderProfileUI();
+  renderFriends();
+  buildTimePicker($('timePickOnline'), '600');
+  $('timePickOnline').addEventListener('timepicked', (e) => { ONLINE.tc = +e.detail; });
+  $('btnFind').addEventListener('click', onlineFind);
+  $('btnCancelSearch').addEventListener('click', onlineCancel);
   showScreen('screen-home');
   fitLarp();
 
