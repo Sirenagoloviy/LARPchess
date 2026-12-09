@@ -91,6 +91,11 @@
   <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
     <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>
   </symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 16V5"/>
+    <path d="M8 9l4-4 4 4"/>
+    <path d="M4.5 16.5v3a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-3"/>
+  </symbol>
   <symbol id="i-volume" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>
     <path d="M15.5 9.2a4.3 4.3 0 0 1 0 5.6"/>
@@ -140,7 +145,7 @@
       <span class="av" id="sideAvatar">♞</span>
       <span class="sp-info">
         <span class="sp-name" id="sideName">Player</span>
-        <span class="sp-elo" id="sideElo">300 ELO</span>
+        <span class="sp-elo" id="sideElo">100 ELO</span>
       </span>
     </button>
   </aside>
@@ -318,7 +323,7 @@
               <span class="av" id="onlineAvatar">♞</span>
               <div>
                 <div class="pc-name" id="onlineName">Player</div>
-                <div class="pc-tag" id="onlineElo">300 ELO</div>
+                <div class="pc-tag" id="onlineElo">100 ELO</div>
               </div>
             </div>
             <h2 class="panel-title">Time control</h2>
@@ -486,6 +491,7 @@
     <div class="setup-row">
       <span class="setup-label">Avatar</span>
       <div class="avatar-grid" id="avatarGrid"></div>
+      <input type="file" id="avatarFile" accept="image/*" hidden>
     </div>
 
     <div class="setup-row">

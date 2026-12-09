@@ -475,6 +475,10 @@ body.no-motion .hl-band, body.no-motion .hl-red { animation: none; }
 .avatar-grid .av { cursor: pointer; border: 2px solid transparent; transition: transform var(--dur) ease, border-color var(--dur) ease; }
 .avatar-grid .av:hover { transform: scale(1.08); }
 .avatar-grid .av.sel { border-color: var(--accent); }
+.av-img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.av-upload { color: var(--text-dim); background: var(--bg); border: 1px dashed var(--line-strong); }
+.av-upload:hover { color: var(--accent); border-color: var(--accent); }
+.av-upload.sel { color: var(--accent); border: 2px solid var(--accent); }
 
 /* inputs */
 .input {

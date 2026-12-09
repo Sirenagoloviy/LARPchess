@@ -1033,17 +1033,25 @@
 
   let profile = loadProfile();
   function loadProfile() {
+    let p = null;
     try {
       const raw = localStorage.getItem('larpchess-profile');
-      if (raw) return JSON.parse(raw);
+      if (raw) p = JSON.parse(raw);
     } catch { /* fresh */ }
-    // first launch → a device-local account is created automatically
-    const p = {
-      pid: Math.random().toString(36).slice(2, 10),
-      name: 'Player-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
-      avatar: Math.floor(Math.random() * 8),
-      elo: 300, wins: 0, losses: 0, draws: 0
-    };
+    if (!p) {
+      // first launch → a device-local account is created automatically
+      p = {
+        pid: Math.random().toString(36).slice(2, 10),
+        name: 'Player-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
+        avatar: Math.floor(Math.random() * 8),
+        customAvatar: null,
+        elo: 100, wins: 0, losses: 0, draws: 0
+      };
+    } else {
+      // migration: starting ELO is now 100 — apply to never-played accounts
+      if ((p.wins || 0) + (p.losses || 0) + (p.draws || 0) === 0) p.elo = 100;
+      if (p.customAvatar === undefined) p.customAvatar = null;
+    }
     try { localStorage.setItem('larpchess-profile', JSON.stringify(p)); } catch { /* fine */ }
     return p;
   }
@@ -1051,16 +1059,23 @@
     try { localStorage.setItem('larpchess-profile', JSON.stringify(profile)); } catch { /* fine */ }
   }
   function avatarHTML(idx, extra) {
+    if (profile && profile.customAvatar && idx === 'custom') {
+      return `<span class="av ${extra || ''}"><img class="av-img" src="${profile.customAvatar}" alt="" draggable="false"></span>`;
+    }
     const a = AVATARS[idx % AVATARS.length];
     return `<span class="av ${extra || ''}" style="--a1:${a.c1};--a2:${a.c2}">${a.g}</span>`;
   }
+  function currentAvatarKey() {
+    return profile.customAvatar ? 'custom' : profile.avatar;
+  }
   function renderProfileUI() {
-    $('sideAvatar').outerHTML = avatarHTML(profile.avatar, '').replace('class="av ', 'id="sideAvatar" class="av ');
+    const key = currentAvatarKey();
+    $('sideAvatar').outerHTML = avatarHTML(key, '').replace('class="av ', 'id="sideAvatar" class="av ');
     $('sideName').textContent = profile.name;
     $('sideElo').textContent = profile.elo + ' ELO';
     $('onlineName').textContent = profile.name;
     $('onlineElo').textContent = profile.elo + ' ELO';
-    $('onlineAvatar').outerHTML = avatarHTML(profile.avatar, '').replace('class="av ', 'id="onlineAvatar" class="av ');
+    $('onlineAvatar').outerHTML = avatarHTML(key, '').replace('class="av ', 'id="onlineAvatar" class="av ');
     $('pElo').textContent = profile.elo;
     $('pWins').textContent = profile.wins;
     $('pLosses').textContent = profile.losses;
@@ -1068,16 +1083,57 @@
     $('nameInput').value = profile.name;
     const grid = $('avatarGrid');
     grid.innerHTML = AVATARS.map((a, i) =>
-      avatarHTML(i, i === profile.avatar ? 'sel' : '')).join('');
+      avatarHTML(i, !profile.customAvatar && i === profile.avatar ? 'sel' : '')).join('');
+    // the upload tile: pick any image from this PC
+    const up = document.createElement('span');
+    up.className = 'av av-upload' + (profile.customAvatar ? ' sel' : '');
+    up.title = 'Use my own picture';
+    up.innerHTML = '<svg class="ic"><use href="#i-upload"/></svg>';
+    grid.appendChild(up);
     grid.querySelectorAll('.av').forEach((n, i) => {
+      if (n === up) return;
       n.addEventListener('click', () => {
         profile.avatar = i;
-        grid.querySelectorAll('.av').forEach(x => x.classList.remove('sel'));
-        n.classList.add('sel');
+        profile.customAvatar = null;
+        saveProfile();
         renderProfileUI();
       });
     });
+    up.addEventListener('click', () => $('avatarFile').click());
   }
+
+  function readImageFile(file, cb) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const S = 128;
+        const c = document.createElement('canvas');
+        c.width = S; c.height = S;
+        const ctx = c.getContext('2d');
+        const side = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, S, S);
+        cb(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => toast('Could not read that image.', 'pink');
+      img.src = reader.result;
+    };
+    reader.onerror = () => toast('Could not read that file.', 'pink');
+    reader.readAsDataURL(file);
+  }
+
+  $('avatarFile').addEventListener('change', () => {
+    const f = $('avatarFile').files && $('avatarFile').files[0];
+    if (!f) return;
+    if (!f.type.startsWith('image/')) { toast('That is not an image file.', 'pink'); return; }
+    readImageFile(f, (dataUrl) => {
+      profile.customAvatar = dataUrl;
+      saveProfile();
+      renderProfileUI();
+      toast('Avatar updated.', 'good');
+    });
+    $('avatarFile').value = '';
+  });
   $('btnProfile').addEventListener('click', () => { renderProfileUI(); openModal('profileModal'); });
   $('btnProfileSave').addEventListener('click', () => {
     const v = $('nameInput').value.trim();
