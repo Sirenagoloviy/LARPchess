@@ -1194,6 +1194,7 @@
   };
   const BROKERS = ['wss://broker.emqx.io:8084/mqtt'];   // single meeting point — fallbacks would split the players
   const CONNECT_ATTEMPTS = 3;
+  const PROTOCOL = 2;   // bump when the wire format changes; mismatched versions never match
 
   function onlineSetStatus(txt, dots) {
     const el = document.getElementById('onlineStatus');
@@ -1278,7 +1279,7 @@
       onlineSetStatus('Searching for an opponent', true);
       const seekTopic = 'larpchess2/seek';
       const seen = new Map();
-      const myMsg = { pid: profile.pid, name: profile.name, elo: profile.elo, tc: ONLINE.tc, ts: Date.now() };
+      const myMsg = { pid: profile.pid, name: profile.name, elo: profile.elo, tc: ONLINE.tc, ts: Date.now(), v: PROTOCOL };
       ONLINE.client.subscribe(seekTopic, () => ONLINE.client.publish(seekTopic, JSON.stringify(myMsg), { retain: true }));
       ONLINE.client.subscribe('larpchess2/start');
       // keep re-announcing while seeking so late subscribers can pair with us
@@ -1294,6 +1295,7 @@
         try { msg = JSON.parse(payload.toString()); } catch (e) { return; }
         if (!msg || !msg.pid || msg.pid === profile.pid) return;
         if (topic === seekTopic) {
+          if (msg.v !== PROTOCOL) return;              // old/broken client — never match it
           // a live seeker re-announces every 3s — anything older is a ghost
           if (Date.now() - msg.ts > 6000) return;
           seen.set(msg.pid, msg);
