@@ -1,0 +1,37 @@
+{
+  "name": "larpchess",
+  "productName": "LARPchess",
+  "version": "1.0.0",
+  "description": "A playful, meme-filled chess desktop app",
+  "main": "main.js",
+  "author": "LARPchess",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build": "node build-exe.js",
+    "dist": "electron-builder --win portable --publish never"
+  },
+  "build": {
+    "appId": "com.larpchess.app",
+    "productName": "LARPchess",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "index.html", "styles.css", "app.js", "chess.js", "main.js", "README.md",
+      "assets/**/*"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [ { "target": "portable", "arch": ["x64"] } ]
+    },
+    "portable": {
+      "artifactName": "LARPchess.exe"
+    }
+  },
+  "devDependencies": {
+    "@electron/packager": "^18.3.7",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}

@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>LARPchess — chess, but dramatic</title>
+<meta name="description" content="LARPchess: a playful chess app with move memes and dramatic checkmate edits." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2381B64C'/%3E%3C/svg%3E" />
+<link rel="preload" href="assets/fonts/outfit-var.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<!-- ======================= SVG SPRITE ======================= -->
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <!-- interface icons (24x24, stroke 2, flat) -->
+  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+    <path d="M8 5.5v13l11-6.5z"/>
+  </symbol>
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 11l8-7 8 7"/>
+    <path d="M6 9.5V20h12V9.5"/>
+  </symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <path d="M4 6.5h16M4 12h16M4 17.5h16"/>
+  </symbol>
+  <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <circle cx="12" cy="8.5" r="3.6"/>
+    <path d="M5 20c0-3.6 3.1-5.8 7-5.8s7 2.2 7 5.8"/>
+  </symbol>
+  <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 6c3-1.5 6-1.5 9 0v13c-3-1.5-6-1.5-9 0z"/>
+    <path d="M21 6c-3-1.5-6-1.5-9 0v13c3-1.5 6-1.5 9 0z"/>
+  </symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <path d="M4 6h16M4 12h16M4 18h16"/>
+    <circle cx="15" cy="6" r="2.4" fill="var(--panel, #343330)"/>
+    <circle cx="8" cy="12" r="2.4" fill="var(--panel, #343330)"/>
+    <circle cx="17" cy="18" r="2.4" fill="var(--panel, #343330)"/>
+  </symbol>
+  <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="9" cy="8" r="3.5"/>
+    <path d="M3 19c0-3.2 2.7-5.2 6-5.2s6 2 6 5.2"/>
+    <circle cx="17" cy="9.5" r="2.5"/>
+    <path d="M16.5 13.8c2.7.4 4.5 2.2 4.5 4.7"/>
+  </symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="5" y="8" width="14" height="10" rx="3"/>
+    <path d="M12 8V4.5"/>
+    <circle cx="12" cy="3.5" r="1.4"/>
+    <path d="M5 13H3M21 13h-2"/>
+    <circle cx="10" cy="12.5" r="1.2" fill="currentColor" stroke="none"/>
+    <circle cx="14" cy="12.5" r="1.2" fill="currentColor" stroke="none"/>
+    <path d="M10.5 16h3"/>
+  </symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <circle cx="12" cy="12" r="8.5"/>
+    <ellipse cx="12" cy="12" rx="3.8" ry="8.5"/>
+    <path d="M3.5 12h17"/>
+  </symbol>
+  <symbol id="i-new" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20.5 10a8.5 8.5 0 1 0 .4 4"/>
+    <path d="M21 3.5v6h-6"/>
+  </symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7.5 5L3 9.5 7.5 14"/>
+    <path d="M3 9.5h11.5a5.25 5.25 0 0 1 0 10.5H11"/>
+  </symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 20V5"/>
+    <path d="M4.5 8.5L8 5l3.5 3.5"/>
+    <path d="M16 4v15"/>
+    <path d="M12.5 15.5L16 19l3.5-3.5"/>
+  </symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5.5 21V4"/>
+    <path d="M5.5 4.5h12.5L15.5 8l2.5 3.5H5.5"/>
+  </symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <path d="M9 6h11M9 12h11M9 18h11"/>
+    <circle cx="4.5" cy="6" r="1.3" fill="currentColor" stroke="none"/>
+    <circle cx="4.5" cy="12" r="1.3" fill="currentColor" stroke="none"/>
+    <circle cx="4.5" cy="18" r="1.3" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14.5 5l-7 7 7 7"/>
+  </symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.5 12.5l5 5L20 7"/>
+  </symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+    <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>
+  </symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>
+    <path d="M15.5 9.2a4.3 4.3 0 0 1 0 5.6"/>
+    <path d="M18 6.7a7.8 7.8 0 0 1 0 10.6"/>
+  </symbol>
+  <symbol id="i-infinity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <circle cx="7.5" cy="12" r="3.6"/>
+    <circle cx="16.5" cy="12" r="3.6"/>
+  </symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="8.5"/>
+    <path d="M12 7.5V12l3.5 2"/>
+  </symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 7h4l10 10h3.5"/>
+    <path d="M3 17h4l3.2-3.2"/>
+    <path d="M14.2 10.2L17 7h3.5"/>
+    <path d="M17.8 4.5L20.3 7l-2.5 2.5"/>
+    <path d="M17.8 14.5l2.5 2.5-2.5 2.5"/>
+  </symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 4L21.5 20h-19z"/>
+    <path d="M12 10v4"/>
+    <circle cx="12" cy="17" r="1.1" fill="currentColor" stroke="none"/>
+  </symbol>
+
+</svg>
+
+<div class="app-shell">
+
+  <!-- ======================= SIDEBAR ======================= -->
+  <aside class="sidebar" id="sidebar">
+    <button class="brand" id="brandHome" aria-label="LARPchess home">
+      <span class="brand-mark" aria-hidden="true"><img class="piece-img" src="assets/pieces/wN.svg" alt="" draggable="false"></span>
+      <span class="brand-word">LARP<span class="brand-accent">chess</span></span>
+    </button>
+    <nav class="side-nav" aria-label="Main">
+      <button class="nav-item" id="navHome"><svg class="ic"><use href="#i-home"/></svg>Home</button>
+      <button class="nav-item" id="navPlay"><svg class="ic"><use href="#i-bot"/></svg>Play Bots</button>
+      <button class="nav-item" id="navFriend"><svg class="ic"><use href="#i-users"/></svg>Play a Friend</button>
+      <button class="nav-item" id="navHow"><svg class="ic"><use href="#i-book"/></svg>How to Play</button>
+      <button class="nav-item" id="navSettings"><svg class="ic"><use href="#i-sliders"/></svg>Settings</button>
+    </nav>
+  </aside>
+  <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+  <div class="content-col">
+    <!-- mobile topbar -->
+    <header class="mobile-topbar">
+      <button class="btn btn-ghost icon-btn" id="btnMenu" aria-label="Open menu"><svg class="ic"><use href="#i-menu"/></svg></button>
+      <button class="brand" id="brandHomeM" aria-label="LARPchess home">
+        <span class="brand-mark" aria-hidden="true"><img class="piece-img" src="assets/pieces/wN.svg" alt="" draggable="false"></span>
+        <span class="brand-word">LARP<span class="brand-accent">chess</span></span>
+      </button>
+      <button class="btn btn-ghost icon-btn" id="btnSettingsM" aria-label="Settings"><svg class="ic"><use href="#i-sliders"/></svg></button>
+    </header>
+
+    <main id="main">
+
+      <!-- ======================= HOME ======================= -->
+      <section class="screen active" id="screen-home" aria-label="Home">
+        <div class="page page-home">
+          <div class="page-head">
+            <span class="page-ico"><svg class="ic ic-lg"><use href="#i-play"/></svg></span>
+            <div>
+              <h1 class="page-title">Play</h1>
+              <p class="page-sub">Pick a table. The memes handle the rest.</p>
+            </div>
+          </div>
+
+          <div class="mode-list">
+            <button class="mode-card" data-mode="bots">
+              <span class="mode-ico"><svg class="ic ic-lg"><use href="#i-bot"/></svg></span>
+              <span class="mode-txt"><b>Play Bots</b><small>Four bots, from 100 to 2067 ELO</small></span>
+              <svg class="ic chev"><use href="#i-back"/></svg>
+            </button>
+            <button class="mode-card" data-mode="friend">
+              <span class="mode-ico"><svg class="ic ic-lg"><use href="#i-users"/></svg></span>
+              <span class="mode-txt"><b>Play a Friend</b><small>One board, one sofa, two legends</small></span>
+              <svg class="ic chev"><use href="#i-back"/></svg>
+            </button>
+            <button class="mode-card mode-soon" data-mode="online" aria-disabled="true">
+              <span class="mode-ico"><svg class="ic ic-lg"><use href="#i-globe"/></svg></span>
+              <span class="mode-txt"><b>Online</b><small>Coming soon — the internet is still rendering</small></span>
+              <svg class="ic chev"><use href="#i-back"/></svg>
+            </button>
+          </div>
+
+          <div class="home-larp" aria-hidden="true">
+            <span class="hl-base">LARPchess</span>
+            <span class="hl-band"><span class="hl-red">LARPchess</span></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================= BOT SELECTION ======================= -->
+      <section class="screen" id="screen-bots" aria-label="Play Bots">
+        <div class="page">
+          <div class="page-head">
+            <span class="page-ico"><svg class="ic ic-lg"><use href="#i-bot"/></svg></span>
+            <div>
+              <h1 class="page-title">Play Bots</h1>
+              <p class="page-sub">Choose your opponent, then pick how much it should hurt.</p>
+            </div>
+          </div>
+
+          <div class="mode-list bot-list" role="radiogroup" aria-label="Choose a bot" id="botList">
+            <button class="mode-card bot-card" data-bot="gotham" role="radio" aria-checked="true">
+              <span class="mode-ico"><svg class="ic ic-lg"><use href="#i-bot"/></svg></span>
+              <span class="mode-txt"><b>Gothamchess <span class="elo">169 ELO</span></b><small>i enjoy playing chess</small></span>
+              <svg class="ic chev checkmark"><use href="#i-check"/></svg>
+            </button>
+            <button class="mode-card bot-card" data-bot="witty" role="radio" aria-checked="false">
+              <span class="mode-ico"><svg class="ic ic-lg"><use href="#i-user"/></svg></span>
+              <span class="mode-txt"><b>Witty Alien <span class="elo">588 ELO</span></b><small>BLUNDER!!!</small></span>
+              <svg class="ic chev checkmark"><use href="#i-check"/></svg>
+            </button>
+            <button class="mode-card bot-card" data-bot="hikaru" role="radio" aria-checked="false">
+              <span class="mode-ico"><svg class="ic ic-lg"><use href="#i-bot"/></svg></span>
+              <span class="mode-txt"><b>Hikaru Nakamura <span class="elo">1069 ELO</span></b><small>Im very tuff</small></span>
+              <svg class="ic chev checkmark"><use href="#i-check"/></svg>
+            </button>
+            <button class="mode-card bot-card" data-bot="bobby" role="radio" aria-checked="false">
+              <span class="mode-ico"><svg class="ic ic-lg"><use href="#i-flag"/></svg></span>
+              <span class="mode-txt"><b>Bobby Fiher <span class="elo">2067 ELO</span></b><small>I ate chess</small></span>
+              <svg class="ic chev checkmark"><use href="#i-check"/></svg>
+            </button>
+          </div>
+
+          <div class="panel-block summary-block">
+            <h2 class="panel-title">Your match</h2>
+            <div class="summary-row">
+              <span class="summary-val" id="botSummary">Gothamchess · 100 ELO</span>
+              <button class="btn btn-sm btn-ghost" id="btnChangeSide"><svg class="ic"><use href="#i-flip"/></svg> Side</button>
+            </div>
+            <p class="setup-note">More ELO means a stronger bot. Pick your color, then start.</p>
+            <div class="seg" role="radiogroup" aria-label="Your side" id="segSide">
+              <button class="seg-btn" data-side="w" role="radio" aria-checked="false"><span class="st-dot w"></span>White</button>
+              <button class="seg-btn" data-side="b" role="radio" aria-checked="false"><span class="st-dot b"></span>Black</button>
+              <button class="seg-btn" data-side="r" role="radio" aria-checked="true"><svg class="ic"><use href="#i-shuffle"/></svg>Random</button>
+            </div>
+            <div id="timePickBot"></div>
+          </div>
+
+          <div class="flow-actions">
+            <button class="btn btn-ghost" id="btnBotBack"><svg class="ic"><use href="#i-back"/></svg> Back</button>
+            <button class="btn btn-primary" id="btnBotStart"><svg class="ic"><use href="#i-play"/></svg> Start Game</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======================= GAME ======================= -->
+      <section class="screen" id="screen-game" aria-label="Game">
+        <div class="game-layout">
+          <div class="board-col">
+            <div class="player-strip-wrap" id="cardTop"></div>
+            <div class="board-wrap">
+              <div class="board-status" id="boardStatus" role="status" aria-live="polite"></div>
+              <div class="board-frame">
+                <div class="board" id="board" role="grid" aria-label="Chessboard"></div>
+                <div class="thinking-chip" id="thinkingChip" hidden><svg class="ic"><use href="#i-bot"/></svg> <span id="chipText">thinking…</span></div>
+              </div>
+            </div>
+            <div class="player-strip-wrap" id="cardBottom"></div>
+            <div class="mobile-toolbar mobile-only">
+              <button class="btn btn-ctrl" id="btnUndoM" aria-label="Undo"><svg class="ic"><use href="#i-undo"/></svg></button>
+              <button class="btn btn-ctrl" id="btnFlipM" aria-label="Flip board"><svg class="ic"><use href="#i-flip"/></svg></button>
+              <button class="btn btn-ctrl" id="btnMovesM" aria-label="Moves" aria-expanded="false"><svg class="ic"><use href="#i-list"/></svg></button>
+              <button class="btn btn-ctrl btn-danger" id="btnResignM" aria-label="Resign"><svg class="ic"><use href="#i-flag"/></svg></button>
+              <button class="btn btn-ctrl btn-primary" id="btnNewGameM" aria-label="New game"><svg class="ic"><use href="#i-new"/></svg></button>
+            </div>
+            <div class="mobile-move-drawer mobile-only" id="moveDrawer" hidden>
+              <ol class="move-list" id="moveListMobile" aria-label="Move list"></ol>
+            </div>
+          </div>
+
+          <aside class="game-side desktop-side">
+            <div class="side-card moves-card">
+              <h2 class="panel-title">Moves</h2>
+              <ol class="move-list" id="moveList" aria-label="Move list"></ol>
+            </div>
+            <div class="side-card controls-card">
+              <div class="game-controls">
+                <button class="btn btn-ctrl" id="btnNewGame"><svg class="ic"><use href="#i-new"/></svg> New</button>
+                <button class="btn btn-ctrl" id="btnFlip"><svg class="ic"><use href="#i-flip"/></svg> Flip</button>
+                <button class="btn btn-ctrl" id="btnUndo" title="Undo (local games)"><svg class="ic"><use href="#i-undo"/></svg> Undo</button>
+                <button class="btn btn-ctrl btn-danger" id="btnResign"><svg class="ic"><use href="#i-flag"/></svg> <span class="btn-label">Resign</span></button>
+              </div>
+              <p class="hint-line" id="hintLine">Tap a piece to see its moves.</p>
+            </div>
+          </aside>
+        </div>
+
+        <div class="finish-bar" id="finishBar" hidden>
+          <p class="finish-text" id="finishText"></p>
+          <div class="finish-actions">
+            <button class="btn btn-primary" id="btnFinishNew"><svg class="ic"><use href="#i-new"/></svg> New Game</button>
+            <button class="btn btn-ghost" id="btnFinishReview">Review Board</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ======================= FRIEND SETUP ======================= -->
+<div class="modal" id="setupModal" role="dialog" aria-modal="true" aria-labelledby="setupTitle" hidden>
+  <div class="modal-card">
+    <h2 class="modal-title" id="setupTitle">Play a Friend</h2>
+
+    <div class="setup-row">
+      <span class="setup-label">White plays as</span>
+      <div class="seg" role="radiogroup" aria-label="Choose your side" id="segFriendSide">
+        <button class="seg-btn" data-side="w" role="radio" aria-checked="true"><span class="st-dot w"></span>You take White</button>
+        <button class="seg-btn" data-side="b" role="radio" aria-checked="false"><span class="st-dot b"></span>You take Black</button>
+      </div>
+      <p class="setup-note">“You” sits at the bottom of the board; your friend gets the other side.</p>
+    </div>
+
+    <div class="setup-row">
+      <span class="setup-label">Time control</span>
+      <div id="timePickFriend"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="btnSetupBack"><svg class="ic"><use href="#i-back"/></svg> Back</button>
+      <button class="btn btn-primary" id="btnStartGame"><svg class="ic"><use href="#i-play"/></svg> Start Game</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= SETTINGS ======================= -->
+<div class="modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+  <div class="modal-card">
+    <h2 class="modal-title" id="settingsTitle">Settings</h2>
+
+    <div class="setting-row">
+      <span class="setting-label"><svg class="ic"><use href="#i-volume"/></svg>Sound volume</span>
+      <input type="range" id="setVolume" min="0" max="100" value="70" class="slider" />
+    </div>
+
+    <div class="setting-row">
+      <label class="setting-label" for="setBoardTheme"><svg class="ic"><use href="#i-flip"/></svg>Board theme</label>
+      <select id="setBoardTheme" class="select">
+        <option value="classic">Classic Green</option>
+        <option value="ocean">Deep Ocean</option>
+        <option value="dusk">Dusk Purple</option>
+        <option value="candy">Bubblegum</option>
+        <option value="animated">Animated Greens</option>
+      </select>
+    </div>
+
+    <div class="setting-row">
+      <span class="setting-label"><svg class="ic"><use href="#i-moon"/></svg>Reduced motion</span>
+      <button class="switch" id="setReduced" role="switch" aria-checked="false" aria-label="Reduced motion"><span class="switch-knob"></span></button>
+    </div>
+
+    <p class="setting-note">Media files live in <code>assets/</code> — swap <code>move-meme.mp3</code>, <code>meme-image.svg</code> and <code>checkmate-edit.mp4</code> to customize the chaos.</p>
+
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="btnSettingsDone"><svg class="ic"><use href="#i-check"/></svg> Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= HOW TO PLAY ======================= -->
+<div class="modal" id="howModal" role="dialog" aria-modal="true" aria-labelledby="howTitle" hidden>
+  <div class="modal-card modal-wide">
+    <h2 class="modal-title" id="howTitle">How to Play</h2>
+    <div class="how-body">
+      <ul class="how-list">
+        <li><b>The goal:</b> trap the enemy king so it has no safe square — that's <b>checkmate</b>.</li>
+        <li><b>Moving:</b> tap (or drag) one of your pieces, then tap a highlighted square. Dots = legal moves, rings = captures.</li>
+        <li><b>Pieces 101:</b> Knights jump in an L. Rooks slide straight. Bishops slide diagonally. The Queen does both. The King takes one careful step at a time.</li>
+        <li><b>Pawns:</b> march forward, capture diagonally, and promote to a queen on the last rank. They also do the sneaky <i>en passant</i> thing.</li>
+        <li><b>Castling:</b> king shuffles two squares toward a rook — once per game, if nothing's in the way.</li>
+        <li><b>Draws:</b> stalemate, threefold repetition, the 50-move rule, or not enough material to mate.</li>
+        <li><b>House rules:</b> brilliant moves earn the badge and the scream; blunders get roasted; checkmate gets an edit.</li>
+      </ul>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="btnHowDone"><svg class="ic"><use href="#i-check"/></svg> Got it</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= PROMOTION PICKER ======================= -->
+<div class="modal modal-promo" id="promoModal" role="dialog" aria-modal="true" aria-label="Choose promotion piece" hidden>
+  <div class="promo-card">
+    <p class="promo-title">Upgrade that peasant</p>
+    <div class="promo-row" id="promoRow" data-color="w">
+      <button class="promo-btn" data-promo="q" aria-label="Promote to queen"><img class="piece-img" src="assets/pieces/wQ.svg" alt="" draggable="false"></button>
+      <button class="promo-btn" data-promo="r" aria-label="Promote to rook"><img class="piece-img" src="assets/pieces/wR.svg" alt="" draggable="false"></button>
+      <button class="promo-btn" data-promo="b" aria-label="Promote to bishop"><img class="piece-img" src="assets/pieces/wB.svg" alt="" draggable="false"></button>
+      <button class="promo-btn" data-promo="n" aria-label="Promote to knight"><img class="piece-img" src="assets/pieces/wN.svg" alt="" draggable="false"></button>
+    </div>
+  </div>
+</div>
+
+<!-- ======================= FULLSCREEN CHECKMATE EDIT ======================= -->
+<div id="editOverlay" hidden>
+  <video id="editVideo" playsinline preload="auto"></video>
+  <div class="edit-text" id="editText" hidden>CHECKMATE!</div>
+</div>
+
+<!-- meme overlay: screen-wide, random position per move -->
+<img id="memeOverlay" class="meme-overlay" alt="" aria-hidden="true" draggable="false" />
+
+<!-- toasts -->
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="chess.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
