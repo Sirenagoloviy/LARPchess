@@ -1190,9 +1190,10 @@
   const ONLINE = {
     client: null, status: 'idle', tc: 600,
     partner: null, myColor: null, gameTopic: null, startMsg: null,
-    lastRemote: 0, hbTimer: null, watchdog: null, startTimer: null, waitingReady: false
+    lastRemote: 0, hbTimer: null, watchdog: null, startTimer: null, seekTimer: null, waitingReady: false
   };
-  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'ws://broker.hivemq.com:8000/mqtt'];
+  const BROKERS = ['wss://broker.emqx.io:8084/mqtt'];   // single meeting point — fallbacks would split the players
+  const CONNECT_ATTEMPTS = 3;
 
   function onlineSetStatus(txt, dots) {
     const el = document.getElementById('onlineStatus');
@@ -1200,10 +1201,10 @@
   }
 
   function onlineConnect(tries, cb) {
-    if (tries >= BROKERS.length) { cb(false); return; }
-    onlineSetStatus('Connecting to the arena…', true);
+    if (tries >= CONNECT_ATTEMPTS) { cb(false); return; }
+    onlineSetStatus(tries === 0 ? 'Connecting to the arena…' : 'Reconnecting…', true);
     let settled = false;
-    const client = mqtt.connect(BROKERS[tries], {
+    const client = mqtt.connect(BROKERS[0], {
       clientId: 'larpchess-' + profile.pid + '-' + Math.random().toString(36).slice(2, 6),
       clean: true, connectTimeout: 8000, reconnectPeriod: 0, keepalive: 30
     });
@@ -1217,7 +1218,7 @@
       if (settled) return;
       settled = true;
       try { client.end(true); } catch (e) { /* fine */ }
-      onlineConnect(tries + 1, cb);
+      setTimeout(() => onlineConnect(tries + 1, cb), 1500);
     });
   }
 
@@ -1225,6 +1226,7 @@
     if (ONLINE.hbTimer) { clearInterval(ONLINE.hbTimer); ONLINE.hbTimer = null; }
     if (ONLINE.watchdog) { clearInterval(ONLINE.watchdog); ONLINE.watchdog = null; }
     if (ONLINE.startTimer) { clearTimeout(ONLINE.startTimer); ONLINE.startTimer = null; }
+    if (ONLINE.seekTimer) { clearInterval(ONLINE.seekTimer); ONLINE.seekTimer = null; }
     if (ONLINE.client) { try { ONLINE.client.end(true); } catch (e) { /* fine */ } ONLINE.client = null; }
     ONLINE.status = 'idle';
     ONLINE.partner = null;
@@ -1277,13 +1279,21 @@
       const seekTopic = 'larpchess2/seek';
       const seen = new Map();
       const myMsg = { pid: profile.pid, name: profile.name, elo: profile.elo, tc: ONLINE.tc, ts: Date.now() };
-      ONLINE.client.subscribe(seekTopic, () => ONLINE.client.publish(seekTopic, JSON.stringify(myMsg)));
+      ONLINE.client.subscribe(seekTopic, () => ONLINE.client.publish(seekTopic, JSON.stringify(myMsg), { retain: true }));
       ONLINE.client.subscribe('larpchess2/start');
-      ONLINE.client.on('message', function onSeek(topic, payload) {
+      // keep re-announcing while seeking so late subscribers can pair with us
+      ONLINE.seekTimer = setInterval(() => {
+        if (ONLINE.status === 'seeking') {
+          myMsg.ts = Date.now();
+          ONLINE.client.publish(seekTopic, JSON.stringify(myMsg), { retain: true });
+        }
+      }, 3000);
+      ONLINE.client.on('message', ONLINE.seekHandler = function onSeek(topic, payload) {
         let msg = null;
         try { msg = JSON.parse(payload.toString()); } catch (e) { return; }
         if (!msg || !msg.pid || msg.pid === profile.pid) return;
         if (topic === seekTopic) {
+          if (Date.now() - msg.ts > 15000) return;   // stale retained seek — the player is long gone
           seen.set(msg.pid, msg);
           for (const [k, v] of seen) if (Date.now() - v.ts > 30000) seen.delete(k);
           if (ONLINE.status !== 'seeking') return;
@@ -1332,13 +1342,16 @@
     ONLINE.tc = startMsg.tc;
     ONLINE.startMsg = startMsg;
     ONLINE.waitingReady = true;
-    ONLINE.client.subscribe(ONLINE.gameTopic, () => {
-      ONLINE.client.publish(ONLINE.gameTopic, JSON.stringify({ type: 'ready', pid: profile.pid }));
-    });
+    if (ONLINE.seekTimer) { clearInterval(ONLINE.seekTimer); ONLINE.seekTimer = null; }
     try {
+      // clear our retained seek so future seekers don't chase a stale match
+      ONLINE.client.publish('larpchess2/seek', '', { retain: true });
+      ONLINE.client.subscribe(ONLINE.gameTopic, () => {
+        ONLINE.client.publish(ONLINE.gameTopic, JSON.stringify({ type: 'ready', pid: profile.pid }));
+      });
       ONLINE.client.unsubscribe('larpchess2/seek');
       ONLINE.client.unsubscribe('larpchess2/start');
-      ONLINE.client.removeListener('message', onSeek);
+      if (ONLINE.seekHandler) ONLINE.client.removeListener('message', ONLINE.seekHandler);
     } catch (e) { /* fine */ }
     ONLINE.client.on('message', onGameMessage);
   }
@@ -1382,6 +1395,9 @@
   }
 
   function onlineCancel() {
+    if (ONLINE.client && ONLINE.status === 'seeking') {
+      try { ONLINE.client.publish('larpchess2/seek', '', { retain: true }); } catch (e) { /* fine */ }
+    }
     onlineLeave();
     $('btnFind').disabled = false;
     $('btnCancelSearch').hidden = true;
