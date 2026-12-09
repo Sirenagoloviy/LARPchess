@@ -1055,6 +1055,24 @@ body.no-motion .hl-band, body.no-motion .hl-red { animation: none; }
 .finish-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 
 /* ============================ toasts ============================ */
+/* ban wall — covers everything, nothing is clickable under it */
+#banOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  background: #20100f;
+  display: grid;
+  place-items: center;
+}
+.ban-box { text-align: center; padding: 20px; }
+.ban-title {
+  font-size: clamp(30px, 5vw, 64px);
+  font-weight: 900;
+  color: #E53935;
+  letter-spacing: 1px;
+}
+.ban-sub { margin-top: 12px; color: var(--text-dim); font-size: 15px; }
+
 .toasts {
   position: fixed;
   left: 50%;

@@ -1276,12 +1276,32 @@
       ONLINE.status = 'seeking';
       $('btnFind').disabled = true;
       $('btnCancelSearch').hidden = false;
-      onlineSetStatus('Searching for an opponent', true);
+      onlineSetStatus('Checking the roster…', true);
       const seekTopic = 'larpchess2/seek';
       const seen = new Map();
       const myMsg = { pid: profile.pid, name: profile.name, elo: profile.elo, tc: ONLINE.tc, ts: Date.now(), v: PROTOCOL };
-      ONLINE.client.subscribe(seekTopic, () => ONLINE.client.publish(seekTopic, JSON.stringify(myMsg), { retain: true }));
-      ONLINE.client.subscribe('larpchess2/start');
+      // ban list first — banned players see the message instead of the lobby
+      ONLINE.client.subscribe(BANS_TOPIC, () => ONLINE.client.publish('larpchess2/ping', 'x'));
+      ONLINE.client.on('message', function onBans(topic, payload) {
+        if (topic === BANS_TOPIC) {
+          try {
+            const arr = JSON.parse(payload.toString());
+            ONLINE.bans = Array.isArray(arr) ? arr : [];
+          } catch (e) { ONLINE.bans = []; }
+        }
+      });
+      setTimeout(() => {
+        const banned = (ONLINE.bans || []).some(b => b && (b.name === profile.name || b.pid === profile.pid));
+        if (banned) {
+          onlineLeave();
+          $('btnFind').disabled = false;
+          $('btnCancelSearch').hidden = true;
+          onlineSetStatus('You have been banned from online play.', false);
+          return;
+        }
+        onlineSetStatus('Searching for an opponent', true);
+        ONLINE.client.subscribe(seekTopic, () => ONLINE.client.publish(seekTopic, JSON.stringify(myMsg), { retain: true }));
+        ONLINE.client.subscribe('larpchess2/start');
       // keep re-announcing while seeking so late subscribers can pair with us
       ONLINE.seekTimer = setInterval(() => {
         if (ONLINE.status === 'seeking') {
@@ -1594,6 +1614,44 @@
     playFullscreen([CONFIG.stalemateVideo], 0, false, 'matematemate');
   }
 
+  /* ------------------------------ ban enforcement ------------------------------ */
+  const BANS_TOPIC = 'larpchess2/bans';
+  function isBanned() {
+    return (ONLINE.bans || []).some(b => b && (b.name === profile.name || b.pid === profile.pid));
+  }
+  function checkBan() {
+    if (isBanned()) {
+      window.LARP.onlog = (window.LARP.onlog || []).concat('BANNED - showing wall');
+      const ov = $('banOverlay');
+      if (ov) ov.hidden = false;
+      return true;
+    }
+    return false;
+  }
+  function banCheckConnect() {
+    if (typeof mqtt === 'undefined') return;
+    try {
+      const c = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+        clientId: 'larpchess-banchk-' + profile.pid + '-' + Math.random().toString(36).slice(2, 5),
+        connectTimeout: 6000, reconnectPeriod: 0
+      });
+      c.on('connect', () => {
+        window.LARP.onlog = (window.LARP.onlog || []).concat('banchk connected');
+        c.subscribe(BANS_TOPIC);
+        c.on('message', (t, p) => {
+          if (t !== BANS_TOPIC) return;
+          try {
+            const arr = JSON.parse(p.toString());
+            if (Array.isArray(arr)) { ONLINE.bans = arr; checkBan(); }
+          } catch (e) { /* fine */ }
+        });
+      });
+      c.on('error', () => { try { c.end(true); } catch (e) { /* fine */ } });
+      setTimeout(() => { try { c.end(true); } catch (e) { /* fine */ } }, 30000);
+    } catch (e) { /* offline — local play still works */ }
+  }
+  setInterval(banCheckConnect, 5 * 60 * 1000);
+
   /* ------------------------------ boot ------------------------------ */
   applySettingsToUI();
   updateBotSummary();
@@ -1605,6 +1663,7 @@
   $('btnCancelSearch').addEventListener('click', onlineCancel);
   showScreen('screen-home');
   fitLarp();
+  banCheckConnect();
 
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches && !localStorage.getItem('larpchess-settings')) {
     settings.reduced = true;
