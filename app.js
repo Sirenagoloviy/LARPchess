@@ -1289,11 +1289,13 @@
         }
       }, 3000);
       ONLINE.client.on('message', ONLINE.seekHandler = function onSeek(topic, payload) {
+        window.LARP.onlog = (window.LARP.onlog || []).concat('recv ' + topic);
         let msg = null;
         try { msg = JSON.parse(payload.toString()); } catch (e) { return; }
         if (!msg || !msg.pid || msg.pid === profile.pid) return;
         if (topic === seekTopic) {
-          if (Date.now() - msg.ts > 15000) return;   // stale retained seek — the player is long gone
+          // a live seeker re-announces every 3s — anything older is a ghost
+          if (Date.now() - msg.ts > 6000) return;
           seen.set(msg.pid, msg);
           for (const [k, v] of seen) if (Date.now() - v.ts > 30000) seen.delete(k);
           if (ONLINE.status !== 'seeking') return;
@@ -1320,11 +1322,12 @@
             onlineJoinGame(startMsg);
           }
         } else if (topic === 'larpchess2/start') {
-          if (ONLINE.status !== 'seeking') return;
+          if (ONLINE.status !== 'seeking') { window.LARP.onlog = (window.LARP.onlog||[]).concat('start ignored, status=' + ONLINE.status); return; }
           const me = msg.players && msg.players.find(p => p.pid === profile.pid);
-          if (!me) return;
+          if (!me) { window.LARP.onlog = (window.LARP.onlog||[]).concat('start: no me (pid=' + profile.pid + ', players=' + msg.players.map(p => p.pid) + ')'); return; }
           const other = msg.players.find(p => p.pid !== profile.pid);
-          if (!other || profile.pid < other.pid) return;   // the creator runs this start
+          if (!other || profile.pid < other.pid) { window.LARP.onlog = (window.LARP.onlog||[]).concat('start: creator handles it'); return; }
+          window.LARP.onlog = (window.LARP.onlog||[]).concat('start: joining as guest');
           ONLINE.status = 'starting';
           onlineSetStatus(`Opponent found: ${other.name} (${other.elo} ELO)`, false);
           onlineJoinGame(msg);
