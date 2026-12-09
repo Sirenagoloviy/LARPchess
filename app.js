@@ -285,6 +285,28 @@
   $('btnSettingsDone').addEventListener('click', () => closeModal('settingsModal'));
   $('btnHowDone').addEventListener('click', () => closeModal('howModal'));
 
+  $('btnCheckUpdates').addEventListener('click', async () => {
+    const btn = $('btnCheckUpdates');
+    if (!window.larpUpdates) { toast('Updates unavailable in browser mode.', 'pink'); return; }
+    btn.disabled = true;
+    btn.textContent = 'Checking…';
+    const r = await window.larpUpdates.check();
+    btn.disabled = false;
+    btn.textContent = 'Check for updates';
+    if (r.state === 'available' || r.state === 'downloaded') {
+      toast(`Update ${r.version} downloaded — restart the app to install.`, 'good');
+    } else if (r.state === 'up-to-date') {
+      toast(`You're on the latest version (v${r.version}).`, 'good');
+    } else if (r.state === 'error') {
+      toast('Could not check for updates — are you online?', 'pink');
+    }
+  });
+  if (window.larpUpdates && window.larpUpdates.onStatus) {
+    window.larpUpdates.onStatus((data) => {
+      if (data.state === 'downloaded') toast('New version downloaded — restart the app to install.', 'good');
+    });
+  }
+
   /* modal backdrop + escape */
   document.querySelectorAll('.modal').forEach(m => {
     m.addEventListener('click', (e) => {
