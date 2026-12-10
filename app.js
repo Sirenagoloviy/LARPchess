@@ -1571,6 +1571,7 @@
     const finish = () => {
       if (settled) return;
       settled = true;
+      document.body.classList.remove('edit-playing');
       editOverlay.hidden = true;
       editOverlay.classList.remove('visible');
       try { editVideo.pause(); } catch { /* fine */ }
@@ -1582,24 +1583,37 @@
       if (tries >= srcList.length) { finish(); return; }
       editVideo.src = srcList[(start + tries) % srcList.length];
       tries++;
-      const p = editVideo.play();
-      if (p && p.catch) p.catch(() => {
+      editVideo.load();
+      // start playback only when the video can play without stuttering
+      const startWhenReady = () => {
         if (settled) return;
-        editVideo.muted = true;          // browser said no — retry muted once
-        const r2 = editVideo.play();
-        if (r2 && r2.catch) r2.catch(() => tryNext());
-      });
+        const p = editVideo.play();
+        if (p && p.catch) p.catch(() => {
+          if (settled) return;
+          editVideo.muted = true;          // browser said no — retry muted once
+          const r2 = editVideo.play();
+          if (r2 && r2.catch) r2.catch(() => tryNext());
+        });
+      };
+      let started = false;
+      editVideo.addEventListener('canplay', () => {
+        if (started) return;
+        started = true;
+        startWhenReady();
+      }, { once: true });
+      setTimeout(() => { if (!started && !settled) { started = true; startWhenReady(); } }, 1200);
     };
     editVideo.onerror = () => { if (!settled) tryNext(); };
 
     $('editText').textContent = text;
     $('editText').hidden = !showText;
     editOverlay.hidden = false;
+    document.body.classList.add('edit-playing');   // pause ambient animations
     requestAnimationFrame(() => requestAnimationFrame(() => editOverlay.classList.add('visible')));
     tryNext();
     setTimeout(() => {
       if (!settled && editVideo.paused) finish();
-    }, 1500);
+    }, 2500);
   }
 
   function playCheckmateEdit(resultText, youWin) {

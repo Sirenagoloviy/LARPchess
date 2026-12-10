@@ -998,6 +998,10 @@ body.no-motion .hl-band, body.no-motion .hl-red { animation: none; }
 .promo-btn:hover { background: var(--accent); border-color: var(--accent); }
 
 /* ============================ checkmate edit ============================ */
+/* while an edit plays, ambient animations pause so the video never stutters */
+body.edit-playing .tint,
+body.edit-playing .home-larp::after { animation-play-state: paused !important; }
+
 #editOverlay {
   position: fixed;
   inset: 0;
