@@ -1344,17 +1344,17 @@
             onlineJoinGame(startMsg);
           }
         } else if (topic === 'larpchess2/start') {
-          if (ONLINE.status !== 'seeking') { window.LARP.onlog = (window.LARP.onlog||[]).concat('start ignored, status=' + ONLINE.status); return; }
+          if (ONLINE.status !== 'seeking') return;
           const me = msg.players && msg.players.find(p => p.pid === profile.pid);
-          if (!me) { window.LARP.onlog = (window.LARP.onlog||[]).concat('start: no me (pid=' + profile.pid + ', players=' + msg.players.map(p => p.pid) + ')'); return; }
+          if (!me) return;
           const other = msg.players.find(p => p.pid !== profile.pid);
-          if (!other || profile.pid < other.pid) { window.LARP.onlog = (window.LARP.onlog||[]).concat('start: creator handles it'); return; }
-          window.LARP.onlog = (window.LARP.onlog||[]).concat('start: joining as guest');
+          if (!other || profile.pid < other.pid) return;   // the creator runs this start
           ONLINE.status = 'starting';
           onlineSetStatus(`Opponent found: ${other.name} (${other.elo} ELO)`, false);
           onlineJoinGame(msg);
         }
       });
+      }, 600);
     });
   }
 
